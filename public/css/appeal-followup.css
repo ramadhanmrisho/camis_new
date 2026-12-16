@@ -1,0 +1,81 @@
+.appeal-followup .appeal-hero-inner {
+    padding-block: .85rem 3.25rem;
+}
+
+.appeal-followup .appeal-landing-language {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    margin-top: 0;
+}
+
+.appeal-followup-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .8rem;
+}
+
+.appeal-followup label {
+    display: block;
+    margin: 0 0 .25rem;
+    color: var(--navy);
+    font-weight: 600;
+}
+
+.appeal-followup .form-control {
+    min-height: 2.6rem;
+    padding: .45rem .65rem;
+    border: 1px solid #a9c2da;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+}
+
+.appeal-followup .form-control:focus {
+    border-color: #0564b5;
+    box-shadow: 0 0 0 2px #0564b526;
+}
+
+.appeal-followup-captcha {
+    margin: .8rem 0;
+}
+
+.appeal-followup-captcha > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .45rem;
+}
+
+.appeal-followup-captcha img {
+    max-width: 100%;
+    border: 1px solid #cde3f8;
+    border-radius: 6px;
+}
+
+.appeal-followup .appeal-action {
+    margin: 0;
+    min-width: 8rem;
+    text-transform: none;
+}
+
+.appeal-followup .appeal-help-grid:has(#followup_form[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.appeal-followup [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 850px) {
+    .appeal-followup .appeal-hero::before {
+        bottom: 5.9rem;
+    }
+}
+
+@media (max-width: 520px) {
+    .appeal-followup-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

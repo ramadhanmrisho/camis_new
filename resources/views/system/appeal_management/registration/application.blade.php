@@ -511,17 +511,29 @@
                 }
             }
 
+            function setStepComplete(pane, complete) {
+                if (pane) {
+                    form.querySelector('.wizard-navigation a[href="#' + pane.id + '"]')?.classList.toggle('is-complete', complete);
+                }
+            }
+
+            $(form).on('input change', 'input[name], select[name], textarea[name]', function () {
+                setStepComplete(this.closest('.tab-pane'), false);
+            });
+
             function validateSteps(count) {
                 validateAttachment();
                 for (const pane of panes.slice(0, count)) {
                     const invalid = Array.from(pane.querySelectorAll('input, select, textarea'))
                         .find(field => field.willValidate && !field.validity.valid);
                     if (invalid) {
+                        setStepComplete(pane, false);
                         showErrors([invalid.validationMessage]);
                         showField(invalid);
                         return false;
                     }
                     if (pane.id === 'application_info' && !subjects.find(':checked').length) {
+                        setStepComplete(pane, false);
                         if (!subjectRequest && !subjects.find(':input').length) loadSubjects();
                         showErrors([subjectRequest
                             ? @json($lang === 'en' ? 'Please wait for the subject matters to load, then try again.' : 'Tafadhali subiri mada zipakie, kisha ujaribu tena.')
@@ -529,6 +541,7 @@
                         showField(subjects.find(':input').get(0) || benefit);
                         return false;
                     }
+                    setStepComplete(pane, true);
                 }
 
                 return true;
@@ -550,6 +563,7 @@
                     const name = key.split('.')[0];
                     const field = name === 'subject_matter' ? benefit : form.elements.namedItem(name);
                     if (field instanceof HTMLElement) {
+                        setStepComplete(field.closest('.tab-pane'), false);
                         showField(field);
                         return;
                     }
