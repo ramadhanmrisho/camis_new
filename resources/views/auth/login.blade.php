@@ -1,7 +1,9 @@
-@extends('layouts.appeal-auth')
+@extends('layouts.appeal-auth', ['authCardClass' => 'appeal-auth-card--compact'])
 
-@section('authTitle', __('Appeal Portal'))
-@section('authDescription', __('Sign in to manage appeals.'))
+@section('authTitle', __('Claim Appeal Management Information System'))
+@section('authSubtitle', __('CAMIS'))
+
+@section('authDescription', __('Sign in to manage WCF appeals.'))
 
 @section('authForm')
     <form method="POST" action="{{ route('login', [], false) }}">
@@ -18,6 +20,6 @@
             @endif
         </div>
 
-        <button type="submit" class="appeal-auth-submit">{{ __('Login') }} <i class="material-icons" aria-hidden="true">arrow_forward</i></button>
+        <button type="submit" class="appeal-auth-submit">{{ __('Login') }} </button>
     </form>
 @endsection

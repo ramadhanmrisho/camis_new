@@ -18,13 +18,16 @@
         </div>
 
         <div class="appeal-auth-stage">
-            <section class="appeal-auth-card" aria-labelledby="appeal-auth-title">
+            <section class="appeal-auth-card{{ isset($authCardClass) ? ' '.$authCardClass : '' }}" aria-labelledby="appeal-auth-title">
                 <header class="appeal-auth-heading">
                     <span class="appeal-auth-login-emblem">
                         <img src="{{ asset('material/img/pmo1.png') }}" alt="{{ __('Tanzania coat of arms') }}">
                     </span>
                     <div>
                         <h1 id="appeal-auth-title">@yield('authTitle')</h1>
+                        @hasSection('authSubtitle')
+                            <p><strong>@yield('authSubtitle')</strong></p>
+                        @endif
                         <p>@yield('authDescription')</p>
                     </div>
                 </header>
@@ -41,8 +44,8 @@
                 <aside class="appeal-auth-support" aria-label="{{ __('Help desk') }}">
                     <strong>{{ __('Need help?') }}</strong>
                     <div class="appeal-auth-contacts">
-                        <a href="tel:+255687670224"><i class="material-icons" aria-hidden="true">call</i> +255 687 670 224</a>
-                        <a href="mailto:dss@kazi.go.tz"><i class="material-icons" aria-hidden="true">mail_outline</i> dss@kazi.go.tz</a>
+                        <a href="tel:+255 75475167"><i class="material-icons" aria-hidden="true">call</i> +255 754751678</a>
+                        <a href="mailto:support@kazi.go.tz"><i class="material-icons" aria-hidden="true">mail_outline</i> support@kazi.go.tz</a>
                     </div>
                 </aside>
             </section>
