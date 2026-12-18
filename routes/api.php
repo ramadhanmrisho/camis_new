@@ -25,7 +25,8 @@ Route::get('userCompensationSummary',[RegistrationController::class, 'Compensati
 Route::get('TestSMS',[RegistrationController::class, 'TestSMS'])->name('TestSMS');
 
 Route::get('review/{review_number}', 'AppealManagement\AppealApplicationController@reviewCompensationSummary');
-Route::get('verification/{reference_number_number}/{letter_date}', 'AppealManagement\RegistrationController@validateApplicant');
+Route::get('verification/{reference_number_number}/{letter_date}', 'AppealManagement\RegistrationController@validateApplicantESB');
+//Route::get('verification/{reference_number_number}/{letter_date}', 'AppealManagement\RegistrationController@validateApplicant');
 
 
 

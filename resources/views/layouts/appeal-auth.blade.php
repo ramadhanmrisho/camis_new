@@ -44,7 +44,7 @@
                 <aside class="appeal-auth-support" aria-label="{{ __('Help desk') }}">
                     <strong>{{ __('Need help?') }}</strong>
                     <div class="appeal-auth-contacts">
-                        <a href="tel:+255 75475167"><i class="material-icons" aria-hidden="true">call</i> +255 754751678</a>
+                        <a href="tel:+25575475167"><i class="material-icons" aria-hidden="true">call</i> +255754751678</a>
                         <a href="mailto:support@kazi.go.tz"><i class="material-icons" aria-hidden="true">mail_outline</i> support@kazi.go.tz</a>
                     </div>
                 </aside>

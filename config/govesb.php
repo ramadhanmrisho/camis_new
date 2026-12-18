@@ -7,7 +7,7 @@
            "client-id" => env('GOVESB_LOCAL_CLIENT_ID'),
            "client-secret" => env('GOVESB_LOCAL_CLIENT_SECRET'),
            "nida-user-id" => env('GOVESB_LOCAL_NIDA_USER_ID'),
-           "esb-domain" => "https://esbdemo.gov.go.tz" ,
+           "esb-domain" => "http://102.223.10.52:8008" ,
 
            "review_connection_code" => env('GOVESB_LOCAL_REVIEW_CONNECTION_CODE'),
            "verification_connection_code" => env('GOVESB_LOCAL_VERIFICATION_CONNECTION_CODE')

@@ -1,6 +1,10 @@
 @can('registry')
 @extends('layouts.app', ['activePage' => 'Claim Appeal Application Form', 'menuParent' => 'appeal-application', 'titlePage' => __('Appeal Registration Form')])
 
+@push('css')
+    <link rel="stylesheet" href="{{ asset('css/manual-appeal.css') }}">
+@endpush
+
 @section('content')
 <div class="content">
     <div class="container-fluid">
@@ -15,34 +19,34 @@
         @endif
 
         <div class="card">
-            <div class="card-body p-4">
+            <div class="card-body manual-appeal-body">
                 <form id="manual-appeal-form" method="POST" action="{{ route('physicalApplication') }}" enctype="multipart/form-data">
                     @csrf
 
-                    <section class="mb-4" aria-labelledby="decision-heading">
-                        <h4 id="decision-heading" class="border-bottom pb-2 mb-3">Review decision</h4>
+                    <section class="manual-appeal-section" aria-labelledby="decision-heading">
+                        <h4 id="decision-heading" class="manual-appeal-heading">Review decision</h4>
                         <div class="form-row">
                             @foreach (['letter_reference_number' => 'Letter reference number', 'claim_review_decision_date' => 'Review letter date', 'receipt_date' => 'Date received'] as $field => $label)
-                                <div class="form-group col-12 col-md-4">
+                                <div class="manual-appeal-field col-12 col-md-4">
                                     <label for="{{ $field }}">{{ $label }}</label>
                                     <input id="{{ $field }}" name="{{ $field }}" value="{{ old($field) }}"
-                                           class="form-control{{ $field === 'letter_reference_number' ? '' : ' datepicker' }}"
+                                           class="manual-appeal-control{{ $field === 'letter_reference_number' ? '' : ' datepicker' }}"
                                            @if ($field !== 'letter_reference_number') placeholder="MM/DD/YYYY" @endif required>
                                 </div>
                             @endforeach
                         </div>
                         <div class="form-row">
                             @foreach (['summary_of_decision_agreed' => 'Summary of the decision being appealed', 'reasons_for_appeal' => 'Reasons for appeal'] as $field => $label)
-                                <div class="form-group col-12 col-md-6">
+                                <div class="manual-appeal-field col-12 col-md-6">
                                     <label for="{{ $field }}">{{ $label }}</label>
-                                    <textarea id="{{ $field }}" name="{{ $field }}" class="form-control" rows="4" required>{{ old($field) }}</textarea>
+                                    <textarea id="{{ $field }}" name="{{ $field }}" class="manual-appeal-control" rows="4" required>{{ old($field) }}</textarea>
                                 </div>
                             @endforeach
                         </div>
                         <div class="form-row">
-                            <div class="form-group col-12 col-md-4">
+                            <div class="manual-appeal-field col-12 col-md-4">
                                 <label for="benefit_types">Benefit type</label>
-                                <select id="benefit_types" name="benefit_types" class="form-control" required>
+                                <select id="benefit_types" name="benefit_types" class="manual-appeal-control" required>
                                     <option value="">Select a benefit type</option>
                                     @foreach ($benefit_types as $benefit)
                                         <option value="{{ $benefit->id }}" data-multiple="{{ $benefit->selection_type === 'Multiple Selection' ? 'true' : 'false' }}"
@@ -50,19 +54,19 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <fieldset class="form-group col-12 col-md-8">
+                            <fieldset class="manual-appeal-field col-12 col-md-8">
                                 <legend class="h6">Subject matters</legend>
                                 <div id="manual-subjects" aria-live="polite">Select a benefit type to see its subject matters.</div>
                             </fieldset>
                         </div>
                     </section>
 
-                    <section class="mb-4" aria-labelledby="contact-heading">
-                        <h4 id="contact-heading" class="border-bottom pb-2 mb-3">Applicant details</h4>
+                    <section class="manual-appeal-section" aria-labelledby="contact-heading">
+                        <h4 id="contact-heading" class="manual-appeal-heading">Applicant details</h4>
                         <div class="form-row">
-                            <div class="form-group col-12 col-md-4">
+                            <div class="manual-appeal-field col-12 col-md-4">
                                 <label for="applicant_type">Who is submitting?</label>
-                                <select id="applicant_type" name="applicant_type" class="form-control" required>
+                                <select id="applicant_type" name="applicant_type" class="manual-appeal-control" required>
                                     <option value="">Select an applicant type</option>
                                     <option value="Appellant" {{ old('applicant_type') === 'Appellant' ? 'selected' : '' }}>Appellant</option>
                                     <option value="On Behalf Of Appellant" {{ old('applicant_type') === 'On Behalf Of Appellant' ? 'selected' : '' }}>Representative</option>
@@ -76,14 +80,14 @@
                                 $regionField = $representative ? 'rep_region_id' : 'applicant_region_id';
                                 $districtField = $representative ? 'rep_district_id' : 'district_id';
                             @endphp
-                            <fieldset data-applicant-type="{{ $applicantType }}" hidden disabled>
+                            <fieldset class="manual-appeal-contact" data-applicant-type="{{ $applicantType }}" hidden disabled>
                                 <legend class="h6">{{ $representative ? 'Representative contact details' : 'Appellant contact details' }}</legend>
                                 @if ($representative)
                                     <div class="form-row">
                                         @foreach (['first_name' => 'First name', 'middle_name' => 'Middle name (optional)', 'rep_last_name' => 'Last name'] as $field => $label)
-                                            <div class="form-group col-12 col-md-4">
+                                            <div class="manual-appeal-field col-12 col-md-4">
                                                 <label for="{{ $field }}">{{ $label }}</label>
-                                                <input id="{{ $field }}" name="{{ $field }}" value="{{ old($field) }}" class="form-control"
+                                                <input id="{{ $field }}" name="{{ $field }}" value="{{ old($field) }}" class="manual-appeal-control"
                                                        @if ($field !== 'middle_name') required @endif>
                                             </div>
                                         @endforeach
@@ -94,39 +98,40 @@
                                         $phone = $representative ? 'rep_phone_number' : 'phone_number';
                                         $email = $representative ? 'rep_email' : 'applicant_email';
                                     @endphp
-                                    <div class="form-group col-12 col-md-6">
+                                    <div class="manual-appeal-field col-12 col-md-6">
                                         <label for="{{ $phone }}">Phone number</label>
-                                        <input id="{{ $phone }}" name="{{ $phone }}" type="tel" value="{{ old($phone) }}" class="form-control" required>
+                                        <input id="{{ $phone }}" name="{{ $phone }}" type="tel" value="{{ old($phone) }}" class="manual-appeal-control" required>
                                     </div>
-                                    <div class="form-group col-12 col-md-6">
+                                    <div class="manual-appeal-field col-12 col-md-6">
                                         <label for="{{ $email }}">Email (optional)</label>
-                                        <input id="{{ $email }}" name="{{ $email }}" type="email" value="{{ old($email) }}" class="form-control">
+                                        <input id="{{ $email }}" name="{{ $email }}" type="email" value="{{ old($email) }}" class="manual-appeal-control">
                                     </div>
                                 </div>
                                 <div class="form-row">
-                                    <div class="form-group col-12 col-md-6">
+                                    <div class="manual-appeal-field col-12 col-md-6">
                                         <label for="{{ $regionField }}">Region</label>
-                                        <select id="{{ $regionField }}" name="{{ $regionField }}" class="form-control" data-district="{{ $districtField }}" required>
+                                        <select id="{{ $regionField }}" name="{{ $regionField }}" class="manual-appeal-control" data-district="{{ $districtField }}" required>
                                             <option value="">Select a region</option>
                                             @foreach ($regions as $region)
                                                 <option value="{{ $region->id }}" {{ old($regionField) == $region->id ? 'selected' : '' }}>{{ $region->name }}</option>
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="form-group col-12 col-md-6">
+                                    <div class="manual-appeal-field col-12 col-md-6">
                                         <label for="{{ $districtField }}">District</label>
-                                        <select id="{{ $districtField }}" name="{{ $districtField }}" data-selected="{{ old($districtField) }}" class="form-control" required>
+                                        <select id="{{ $districtField }}" name="{{ $districtField }}" data-selected="{{ old($districtField) }}" class="manual-appeal-control" required>
                                             <option value="">Select a district</option>
                                         </select>
+                                        <button type="button" class="btn btn-link px-0" data-retry-district hidden>Retry loading districts</button>
                                     </div>
                                 </div>
                                 <div class="form-row">
                                     @php($prefix = $representative ? 'rep_' : '')
                                     @foreach (['physical_address' => 'Physical address', 'postal_address' => 'Postal address (optional)'] as $field => $label)
-                                        <div class="form-group col-12 col-md-6">
+                                        <div class="manual-appeal-field col-12 col-md-6">
                                             <label for="{{ $prefix . $field }}">{{ $label }}</label>
                                             <input id="{{ $prefix . $field }}" name="{{ $prefix . $field }}" value="{{ old($prefix . $field) }}"
-                                                   class="form-control" @if ($field === 'physical_address') required @endif>
+                                                   class="manual-appeal-control" @if ($field === 'physical_address') required @endif>
                                         </div>
                                     @endforeach
                                 </div>
@@ -134,21 +139,21 @@
                         @endforeach
                     </section>
 
-                    <section class="mb-4" aria-labelledby="attachment-heading">
-                        <h4 id="attachment-heading" class="border-bottom pb-2 mb-3">Supporting document</h4>
+                    <section class="manual-appeal-section" aria-labelledby="attachment-heading">
+                        <h4 id="attachment-heading" class="manual-appeal-heading">Supporting document</h4>
                         <div class="form-row">
-                            <div class="form-group col-12 col-md-6">
+                            <div class="manual-appeal-field col-12 col-md-6">
                                 <label for="Document_Name">Document type</label>
-                                <select id="Document_Name" name="Document_Name" class="form-control">
+                                <select id="Document_Name" name="Document_Name" class="manual-appeal-control">
                                     <option value="">Select a document type</option>
                                     @foreach ($attachment_types as $type)
                                         <option value="{{ $type->id }}" {{ old('Document_Name') == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="form-group col-12 col-md-6">
+                            <div class="manual-appeal-field col-12 col-md-6">
                                 <label for="manual-pdf">Attachment (optional)</label>
-                                <input type="file" name="attached_file" id="manual-pdf" accept=".pdf,application/pdf" class="form-control-file" aria-describedby="attachment-help">
+                                <input type="file" name="attached_file" id="manual-pdf" accept=".pdf,application/pdf" class="manual-appeal-control-file" aria-describedby="attachment-help">
                                 <small id="attachment-help" class="form-text text-muted">PDF only, up to 2 MB.</small>
                             </div>
                         </div>
@@ -172,9 +177,16 @@
 @push('js')
 <script>
     $(function () {
-        md.initFormExtendedDatetimepickers();
-
         const form = document.getElementById('manual-appeal-form');
+        $(form).find('.datepicker').datetimepicker({
+            format: 'MM/DD/YYYY',
+            useCurrent: false,
+            icons: {
+                previous: 'fa fa-chevron-left',
+                next: 'fa fa-chevron-right'
+            }
+        });
+
         const type = form.elements.applicant_type;
         const sections = form.querySelectorAll('[data-applicant-type]');
         function showContactFields() {
@@ -189,24 +201,32 @@
         form.querySelectorAll('[data-district]').forEach(function (region) {
             const district = document.getElementById(region.dataset.district);
             const initialRegion = region.value;
+            const retry = district.parentElement.querySelector('[data-retry-district]');
+            let request;
 
             function loadDistricts() {
                 const id = region.value;
-                district.replaceChildren(new Option('Select a district', ''));
+                if (request) request.abort();
+                retry.hidden = true;
+                district.replaceChildren(new Option(id ? 'Loading districts…' : 'Select a district', ''));
                 if (!id) return;
 
-                $.getJSON(@json(url('getdistricts')) + '/' + id)
+                request = $.getJSON(@json(url('getdistricts')) + '/' + id)
                     .done(function (options) {
                         if (region.value !== id) return;
+                        district.options[0].text = 'Select a district';
                         $.each(options, function (key, name) {
                             district.add(new Option(name, key, false, id === initialRegion && String(key) === district.dataset.selected));
                         });
                     })
-                    .fail(function () {
-                        if (region.value === id) district.options[0].text = 'Unable to load districts. Select the region again.';
+                    .fail(function (_, status) {
+                        if (status === 'abort' || region.value !== id) return;
+                        district.options[0].text = 'Unable to load districts';
+                        retry.hidden = false;
                     });
             }
             region.addEventListener('change', loadDistricts);
+            retry.addEventListener('click', loadDistricts);
             loadDistricts();
         });
 
@@ -216,14 +236,16 @@
         @php($savedSubjects = array_values((array) old('subject_matter', [])))
         const savedSubjects = @json($savedSubjects).map(String);
         let subjectsLoading = false;
+        let subjectRequest;
         function loadSubjects() {
             const id = benefit.value;
+            if (subjectRequest) subjectRequest.abort();
             const multiple = benefit.selectedOptions[0].dataset.multiple === 'true';
             subjectsLoading = Boolean(id);
             subjects.textContent = id ? 'Loading subject matters…' : 'Select a benefit type to see its subject matters.';
             if (!id) return;
 
-            $.getJSON(@json(url('getsubjects')) + '/' + id)
+            subjectRequest = $.getJSON(@json(url('getsubjects')) + '/' + id)
                 .done(function (options) {
                     if (benefit.value !== id) return;
                     subjects.textContent = options.length ? '' : 'No subject matters are available for this benefit.';
@@ -240,8 +262,14 @@
                         subjects.append(label);
                     });
                 })
-                .fail(function () {
-                    if (benefit.value === id) subjects.textContent = 'Unable to load subject matters. Select the benefit again.';
+                .fail(function (_, status) {
+                    if (status === 'abort' || benefit.value !== id) return;
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'btn btn-link px-0';
+                    retry.textContent = 'Retry loading subject matters';
+                    retry.addEventListener('click', loadSubjects);
+                    subjects.replaceChildren(retry);
                 })
                 .always(function () {
                     if (benefit.value === id) subjectsLoading = false;
@@ -272,8 +300,13 @@
         const status = document.getElementById('manual-submit-status');
         let submitting = false;
         form.addEventListener('submit', function (event) {
-            if (submitting || subjectsLoading) {
+            if (submitting) {
                 event.preventDefault();
+                return;
+            }
+            if (subjectsLoading) {
+                event.preventDefault();
+                if (typeof swal === 'function') swal({type: 'info', text: 'Please wait for the subject matters to load.'});
                 return;
             }
             if (!subjects.querySelector('input:checked')) {
@@ -285,12 +318,13 @@
 
             submitting = true;
             button.disabled = true;
+            button.textContent = 'Please wait…';
             status.hidden = false;
             form.setAttribute('aria-busy', 'true');
             if (typeof swal === 'function') {
                 swal({
-                    title: 'Saving appeal',
-                    text: status.textContent.trim(),
+                    title: 'Please wait',
+                    text: 'Saving your appeal application.',
                     allowOutsideClick: false,
                     allowEscapeKey: false,
                     showConfirmButton: false,
@@ -303,6 +337,7 @@
             if (!event.persisted) return;
             submitting = false;
             button.disabled = false;
+            button.textContent = 'Save application';
             status.hidden = true;
             form.removeAttribute('aria-busy');
             if (typeof swal === 'function') swal.close();

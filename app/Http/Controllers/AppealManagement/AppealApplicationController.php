@@ -534,7 +534,7 @@ class AppealApplicationController extends Controller
            // dump($esbResponse);
             //dump(1111);
             Log::info($esbResponse);
-            $returned_values=$esbResponse;
+            $returned_values = $esbResponse;
             return $returned_values['esbBody']['message'];
             //return 'Review Loaded';
         }

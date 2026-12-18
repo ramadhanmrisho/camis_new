@@ -50,7 +50,7 @@ class RegistrationController extends Controller
     public function apply()
     {
 
-        $benefit_types=BenefitType::all()->where('status','Active');
+        $benefit_types = BenefitType::all()->where('status','Active');
         $regions=Region::all()->where('status','Active');
         return  view('system.appeal_management.registration.landing',['benefit_types'=>$benefit_types,'regions'=>$regions]);
     }
@@ -92,8 +92,9 @@ class RegistrationController extends Controller
 
     public function getDistricts($id)
     {
-        $districts = District::where("region_id",$id)->pluck("name","id");
-        return json_encode($districts);
+        $districts = District::where('region_id', $id)->orderBy('name')->pluck('name', 'id');
+
+        return response()->json($districts);
     }
 
     /**
@@ -186,8 +187,9 @@ class RegistrationController extends Controller
         }
 
         $path = null;
-        $lock = Cache::lock('appeal-registration:' . hash('sha256', strtoupper($verified['review_no'])), 60);
+        $lock = null;
         try {
+            $lock = Cache::lock('appeal-registration:' . hash('sha256', strtoupper($verified['review_no'])), 60);
             $lock->block(5);
             [$appeal, $recipient] = DB::transaction(function () use (
                 $request, $data, $verified, $letterDate, $region, $district, $benefit, $subjects, $isRepresentative, $source, &$path
@@ -262,14 +264,18 @@ class RegistrationController extends Controller
                 return [$appeal, $recipient];
             });
         } catch (\Throwable $exception) {
-            if ($path) {
-                Storage::disk('public')->delete($path);
-            }
             report($exception);
+            if ($path) {
+                try {
+                    Storage::disk('public')->delete($path);
+                } catch (\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+            }
             throw ValidationException::withMessages(['application' => __('Failed to submit the appeal. Please try again.')]);
         } finally {
             try {
-                $lock->release();
+                $lock?->release();
             } catch (\Throwable $exception) {
                 report($exception);
             }
@@ -343,10 +349,13 @@ class RegistrationController extends Controller
     //PHYSICAL APPLICATION
     public function create()
     {
+        $this->authorize('registry');
+
         return view('system.appeal_management.registration.registry_form', [
-            'benefit_types' => BenefitType::where('status', 'Active')->get(),
-            'regions' => Region::where('status', 'Active')->orderBy('name')->get(),
-            'attachment_types' => AttachmentType::where('scope', 'External')->where('status', 'Active')->get(),
+            'benefit_types' => BenefitType::where('status', 'Active')->orderBy('name')->get(['id', 'name', 'selection_type']),
+            'regions' => Region::where('status', 'Active')->orderBy('name')->get(['id', 'name']),
+            'attachment_types' => AttachmentType::where('scope', 'External')->where('status', 'Active')
+                ->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -419,70 +428,44 @@ class RegistrationController extends Controller
 
     }
 
-    public function validateApplicant($reference_number, $letter_date)
-    {
-        try {
-            $response = Http::acceptJson()
-                ->withOptions(['connect_timeout' => 3])
-                ->timeout(10)
-                ->post(rtrim(config('services.mac.url'), '/') . '/verify_applicant', [
-                    'letter_reference' => $reference_number,
-                    'letter_date' => $letter_date,
-                ]);
-        } catch (ConnectionException $exception) {
-            Log::warning('Could not connect to Mac applicant verification.');
-            return null;
-        }
-
-        $status = $response->json('statusCode');
-        $applicant = $response->json('message');
-
-        if ($status === 400 || $status === 404) {
-            return 'Invalid';
-        }
-
-        if ($response->successful() && $status === 200 && is_array($applicant) && !empty($applicant['review_no'])) {
-            return $applicant;
-        }
-
-        Log::warning('Unexpected Mac applicant verification response.', [
-            'http_status' => $response->status(),
-            'api_status' => $status,
-        ]);
-
-        return null;
-    }
-
-
-    public function validateApplicant_old($reference_number,$letter_date){
-        $url = 'http://'.$this->ip.':'.$this->port.'/nhifapi/public/v1/claim_appeal/applicant_verification';
-       // $url = 'http://192.168.1.15:8000/v1/claim_appeal/applicant_verification';
-        $authorization = $this->authenticationToken();
-
-                $user_details = array("letter_reference" =>$reference_number,"letter_date"=>$letter_date);
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS,$user_details);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: multipart/form-data', "Authorization: Bearer $authorization"));
-        curl_setopt($ch, CURLOPT_FRESH_CONNECT, true);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        $response = curl_exec($ch);
+//    public function validateApplicant($reference_number, $letter_date)
+//    {
+//        try {
+//            $response = Http::acceptJson()
+//                ->withOptions(['connect_timeout' => 3])
+//                ->timeout(10)
+//                ->post(rtrim(config('services.mac.url'), '/') . '/verify_applicant', [
+//                    'letter_reference' => $reference_number,
+//                    'letter_date' => $letter_date,
+//                ]);
+//        } catch (ConnectionException $exception) {
+//            Log::warning('Could not connect to Mac applicant verification.');
+//            return null;
+//        }
+//
+//        $status = $response->json('statusCode');
+//        $applicant = $response->json('message');
+//
+//        if ($status === 400 || $status === 404) {
+//            return 'Invalid';
+//        }
+//
+//        if ($response->successful() && $status === 200 && is_array($applicant) && !empty($applicant['review_no'])) {
+//            return $applicant;
+//        }
+//
+//        Log::warning('Unexpected Mac applicant verification response.', [
+//            'http_status' => $response->status(),
+//            'api_status' => $status,
+//        ]);
+//
+//        return null;
+//    }
 
 
-        if (!$response) {
-           // dd("yes is here");
-            return back()->withInput()->withErrors('Failed to submit Application! Please Contact System support');
-           // return redirect()->route('apply')->withErrors(__('Failed to submit Application! Please Contact System support'));
-            //die('Error: "' . curl_error($ch) . '" - Code: ' . curl_errno($ch
-        }
 
-       $returned_values = json_decode($response, true);
-       //return $returned_values;
-       return $returned_values['message'];
-    }
-
-    public function validateApplicantESB($reference_number,$letter_date)
+//validateApplicantESB
+    public function validateApplicant($reference_number,$letter_date)
     {
         $privateKey = config("govesb.private-key");
         $esbPublicKey = config("govesb.esb-public-key");
@@ -492,18 +475,20 @@ class RegistrationController extends Controller
 
         $verificationConnectionCode =  config("govesb.verification_connection_code");
 
-        $nidaPayload = array("letter_reference" =>$reference_number,"letter_date"=>$letter_date);
+        $appealPayload = array("letter_reference" => $reference_number,"letter_date" => $letter_date);
 
         $esbTokenResponse = EsbHelper::getEsbAccessToken($clientId, $clientSecret, $esbDomain . "/gw/govesb-uaa/oauth/token");
+        Log::info("ESB token response");
+        Log::info($esbTokenResponse);
+
         if (!isset($esbTokenResponse["access_token"])) {
             //handle not getting token from GovESB
             throw new  \Exception("Could not get access token from GovESB");
         }
 
-
         $esbAccessToken = $esbTokenResponse["access_token"];
         $esbResponse = EsbHelper::esbRequest($verificationConnectionCode, $esbAccessToken,
-            $nidaPayload, DataFormat::json, $privateKey, $esbDomain . "/engine/esb/request", $esbPublicKey);
+            $appealPayload, DataFormat::json, $privateKey, $esbDomain . "/engine/esb/request", $esbPublicKey);
 
         if (!$esbResponse) {
             //handle if esbResponse is null, most likely because you have failed to verify payload's signature, check inside implementation
@@ -593,14 +578,6 @@ class RegistrationController extends Controller
 
 
 
-
-
-
-
-
-
-
-
 //APPEAL NUMBER GENERATION
     protected function generateAppealNumber($review_number)
     {
@@ -643,10 +620,17 @@ class RegistrationController extends Controller
      * @param \App\Models\AppealApplication  $model
 
      */
-    public function index(AppealApplication  $model)
+    public function index(AppealApplication $model)
     {
+        $this->authorize('registry');
 
-        return view('system.appeal_management.registration.index',['newAppeals'=>$model->all()->where('status','received')->where('source','physical')->sortByDesc('created_at')]);
+        $newAppeals = $model->with('applicant')
+            ->where('status', 'received')
+            ->where('source', 'physical')
+            ->latest()
+            ->get();
+
+        return view('system.appeal_management.registration.index', compact('newAppeals'));
     }
 
 

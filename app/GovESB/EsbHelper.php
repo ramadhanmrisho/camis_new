@@ -1,17 +1,76 @@
 <?php
 
-namespace App\GovEsb;
+namespace App\Helpers;
 
-use App\GovEsb\ArrayToXml;
+use DOMDocument;
+use DOMException;
+use Exception;
+use SimpleXMLElement;
+use Throwable;
+use Log;
 
 class EsbHelper
 {
-    public static function getEsbAccessToken($clientId, $clientSecret, $esbTokenUrl)
+
+    public static function init($apiCode = null, $requestBody = null, $format = null)
     {
+        self::$clientId = config("govesb.client-id");
+        self::$clientSecret = config("govesb.client-secret");
+        self::$clientPrivateKey = config("govesb.private-key");
+        self::$esbPublicKey = config("govesb.esb-public-key");
+        self::$esbTokenUrl = env("GOVESB_TOKEN_URL");
+        self::$esbEngineUrl = env("GOVESB_ENGINE_URL");
+        self::$nidaUserId = "EGA";
+        self::$format = "json";
+        self::$apiCode = $apiCode;
+        self::$requestBody = $requestBody;
+    }
+
+
+    public static $clientPrivateKey;
+    public static $esbPublicKey;
+    public static $clientId;
+    public static $clientSecret;
+    public static $esbTokenUrl;
+    public static $esbEngineUrl;
+    public static $nidaUserId;
+    public static $apiCode;
+    public static $requestBody;
+    public static $format;
+    public static $accessToken;
+
+    public function __toString()
+    {
+        $object = [
+            "apiCode" => self::$apiCode,
+            "esbBody" => self::$requestBody,
+            "format" => self::$format,
+            "access_token" => self::$accessToken,
+            "clientId" => self::$clientId,
+            "clientSecret" => self::$clientSecret,
+            "clientPrivateKey" => self::$clientPrivateKey,
+            "esbPublicKey" => self::$esbPublicKey,
+            "esbTokenUrl" => self::$esbTokenUrl,
+            "esbEngineUrl" => self::$esbEngineUrl,
+            "nidaUserId" => $this->nidaUserId,
+        ];
+
+        return self::jsonEncode($object);
+    }
+
+    /**
+     * @throws EsbHelperException
+     * @throws Exception
+     */
+    public static function getEsbAccessToken()
+    {
+        if (!self::$clientId || !self::$clientSecret) {
+            throw new EsbHelperException("clientId or clientSecret is null");
+        }
         $curl = curl_init();
-        $usernamePassword = $clientId . ":" . $clientSecret;
+        $usernamePassword = self::$clientId . ":" . self::$clientSecret;
         curl_setopt_array($curl, array(
-            CURLOPT_URL => $esbTokenUrl,
+            CURLOPT_URL => self::$esbTokenUrl,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => '10',
@@ -20,12 +79,15 @@ class EsbHelper
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_POSTFIELDS => array(
                 'grant_type' => 'client_credentials',
-                'client_id' => $clientId,
-                'client_secret' => $clientSecret),
+                'client_id' => self::$clientId,
+                'client_secret' => self::$clientSecret),
             CURLOPT_HTTPHEADER => array(
-                'Authorization: Basic ' . base64_encode($usernamePassword) . ''
+                'Authorization: Basic ' . base64_encode($usernamePassword)
             ),
         ));
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+        }
 
         $response = curl_exec($curl);
         if (curl_errno($curl)) {
@@ -34,67 +96,70 @@ class EsbHelper
         curl_close($curl);
 
         if (isset($error)) {
-            return $error;
+            throw new Exception($error);
         }
-        return json_decode($response, true);
-    }
+        $esbTokenResponse = json_decode($response, true);
 
-    public static function pushRequest($apiCode, $accessToken, $payload, $format, $privateKey, $esbRequestUrl,$esbPublicKey)
-    {
-        $esbRequestBody = EsbHelper::createEsbRequest($apiCode, $accessToken, $payload, $privateKey, $format,true, null);
-
-        $response = self::esbCurlRequest($esbRequestBody, $accessToken, $format, $esbRequestUrl);
-
-        return self::verifyAndGetData($response, $format, $esbPublicKey);
-    }
-
-    /*
-     * Returns payload with the following format(the ones marked with '*' are always present
-     * ["success"]* = true/false
-     * ["requestId"]* = govesb's requestid reference
-     * ["esbBody"]* = expected response from esb(main payload)
-     * ["message"] = if 'success' is false, the producer will provide a message of why the request failed, i.e invalid NIN,nin not found etc
-     * ["validationErrors"] = string array of all failed request parameters validation, i.e NIN must contain 20 characters, invalid email, vote_code is required etc
-     * ["errors"] = contains an array of integer that represent GovEsb error codes
-     *
-     *
-     * Return null if payload's signature validation fails
-     * */
-    public static function esbRequest($apiCode, $accessToken, $payload, $format, $privateKey, $esbRequestUrl,$esbPublicKey, $userId=null)
-    {
-        $esbRequestBody = EsbHelper::createEsbRequest($apiCode, $accessToken, $payload, $privateKey, $format,false, $userId);
-
-        $response = self::esbCurlRequest($esbRequestBody, $accessToken, $format, $esbRequestUrl);
-
-        return self::verifyAndGetData($response, $format, $esbPublicKey);
-    }
-
-    public static function verifyAndGetData($esbRequestBody, $format, $esbPublicKey)
-    {
-        if ($format == DataFormat::json) {
-            $jsonPayload = EsbHelper::jsonDecode($esbRequestBody);
-            $data = $jsonPayload["data"];
-            $signature = $jsonPayload["signature"];
-
-            $signedData = EsbHelper::jsonEncode($data);
-        } else {
-            $array = json_decode(json_encode((array)simplexml_load_string($esbRequestBody)), true);
-            $data = $array["data"];
-            $signedData = EsbHelper::convertToXml($data, "data");
-            $signature = $array["signature"];
+        if (!array_key_exists("access_token", $esbTokenResponse)) {
+            throw new EsbHelperException("Could not get token from GovESB");
         }
 
-        $valid = EsbHelper::verifyPayload($signedData, $signature, $esbPublicKey);
+        self::$accessToken = $esbTokenResponse["access_token"];
 
-        if ($valid==-1) {
-            return null;
-        }
-
-        return $data;
+        return $esbTokenResponse;
     }
 
-    public static function esbCurlRequest($requestBody, $accessToken, $format, $esbRequestUrl)
+    /**
+     * @throws EsbHelperException
+     */
+    public static function requestData($apiCode = null, $esbBody = null, $§§§format = null)
     {
+        return self::request(self::$esbEngineUrl . "/request", false, false, $apiCode, $esbBody, $format);
+    }
+
+    /**
+     * @throws EsbHelperException
+     */
+    public static function requestNida($apiCode = null, $esbBody = null, $format = null)
+    {
+        return self::request(self::$esbEngineUrl . "/nida-request", true, false, $apiCode, $esbBody, $format);
+    }
+
+
+    /**
+     * @throws EsbHelperException
+     */
+    public static function pushData($apiCode = null, $payload = null, $format = null)
+    {
+        return self::request(self::$esbEngineUrl . "/push-request", false, true, $apiCode, $payload, $format);
+    }
+
+    /**
+     * @throws EsbHelperException|DOMxception
+     */
+    private static function request($esbUrl, $isNidaRequest, $isPushRequest, $apiCode = null, $esbBody = null, $format = null)
+    {
+        if (!self::$accessToken) {
+            self::getEsbAccessToken();
+        }
+        self::validateRequestParameters($apiCode, $format, $esbBody);
+        $esbRequestBody = self::createEsbRequest($isPushRequest, $isNidaRequest ? self::$nidaUserId : null);
+        Log::debug('Request ----'.$esbUrl);
+        $response = self::esbCurlRequest($esbRequestBody, $esbUrl);
+        Log::debug('Response ----'.$response);
+        return self::verifyAndGetData($response);
+    }
+
+    private static function esbCurlRequest($requestBody, $esbRequestUrl)
+    {
+        $esbHeaders = ['Authorization: Bearer ' . self::$accessToken,
+            'Content-Type: application/' . self::$format];
+//        if ($headers) {
+//            foreach ($headers as $header => $index) {
+//                array_push($esbHeaders, "$header: $index");
+//            }
+//        }
+        Log::debug("request-body".$requestBody);
         $curl = curl_init();
         curl_setopt_array($curl, array(
             CURLOPT_URL => $esbRequestUrl,
@@ -104,11 +169,12 @@ class EsbHelper
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_POSTFIELDS => $requestBody,
-            CURLOPT_HTTPHEADER => array(
-                'Authorization: Bearer ' . $accessToken,
-                'Content-Type: application/' . $format
-            ),
+            CURLOPT_HTTPHEADER => $esbHeaders,
         ));
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+        }
+        curl_setopt($curl, CURLINFO_HEADER_OUT, true);
         $response = curl_exec($curl);
         if (curl_errno($curl)) {
             $error = 'Curl error: ' . curl_error($curl);
@@ -116,156 +182,447 @@ class EsbHelper
         curl_close($curl);
 
         if (isset($error)) {
+            Log::debug("error".$error);
             return $error;
         }
-
+        Log::debug("curl-response -->".$response);
         return $response;
     }
 
-    public static function createEsbRequest($apiCode, $accessToken, $payload, $privateKey, $format,  $isPushRequest = false, $userId = null)
+    /**
+     * @throws EsbHelperException|DOMException
+     */
+    private static function createEsbRequest($isPushRequest = false, $userId = null)
     {
-        $esbRequest = "";
-        $data = [];
-        if ($payload){
-            $data["esbBody"] = $payload;
+        if (self::$format == DataFormat::json) {
+            return self::createJsonRequest($isPushRequest, $userId);
+        } else if (self::$format == DataFormat::xml) {
+            return self::createXmlRequest($isPushRequest, $userId);
         }
-        if ($isPushRequest){
-            $data["pushCode"] = $apiCode;
+        return null;
+    }
+
+    /**
+     * @throws EsbHelperException
+     * @throws DOMException
+     */
+    private static function response(bool $success, $data, $format = null)
+    {
+        if ($format) {
+            self::$format = $format;
+        }
+        if (!self::$format) {
+            throw new EsbHelperException("Data format not set");
+        }
+        if (self::$format == DataFormat::json) {
+            return self::createJsonResponse($success, $data, false);
         } else {
-            $data["apiCode"] = $apiCode;
+            return self::createXmlResponse($success, $data, false);
         }
-        if ($userId){
+    }
+
+    /**
+     * @throws EsbHelperException|DOMException
+     */
+    public static function laravelHttpResponse($resp)
+    {
+        //    Log::debug('*************');
+        //    Log::debug("response: ".$resp);
+        //    Log::debug('****************');
+
+        return $resp->successful() ? self::successResponse($resp->json(), 'json'): self::failureResponse($resp->json(), 'json');
+
+//        Log::debug('*************');
+//        Log::debug($resp);
+//        Log::debug('****************');
+//
+//        // Check if $resp is an object
+//        if (is_object($resp)) {
+//            // Check if the object has the `successful()` method
+//            if (method_exists($resp, 'successful')) {
+//                return $resp->successful() ? self::successResponse($resp->json(), 'json') : self::failureResponse($resp->json(), 'json');
+//            } else {
+//                // Handle the case where `successful()` method doesn't exist
+//                return self::failureResponse('Method successful() does not exist on the object', 'json');
+//            }
+//        } else {
+//            // Handle the case where $resp is not an object
+//            return self::failureResponse('Invalid response format. Expected an object.', 'json');
+//        }
+
+
+
+    }
+
+    /**
+     * @throws EsbHelperException|DOMException
+     */
+    public static function successResponse($data, $format = null)
+    {
+        return self::response(true, $data, $format);
+    }
+
+    /**
+     * @throws EsbHelperException|DOMException
+     */
+    public static function failureResponse($message, $format = null)
+    {
+        return self::response(false, $message, $format);
+    }
+
+    /**
+     * @throws EsbHelperException
+     * @throws DOMException
+     */
+    private static function createXmlRequest($isPushRequest, $userId)
+    {
+        $doc = new DOMDocument();
+        $esbRequestRoot = $doc->createElement('esbrequest');
+
+        $data = $doc->createElement("data");
+        if ($isPushRequest) {
+            $data->appendChild($doc->createElement("pushCode", self::$apiCode));
+        } else {
+            $data->appendChild($doc->createElement("apiCode", self::$apiCode));
+        }
+        if ($userId) {
+            $data->appendChild($doc->createElement("userId", $userId));
+        }
+
+        if (self::$requestBody) {
+            if (!$this->_isValidXML(self::$requestBody)) {
+                throw new EsbHelperException("Invalid xml");
+            }
+            self::$requestBody = self::$format_xml(self::$requestBody);
+
+            if ($userId) {
+                self::$requestBody = "<Payload>" . self::$format_xml(self::$requestBody) . "</Payload>";
+            }
+
+            $fragment = $doc->createDocumentFragment();
+            $fragment->appendXml("<esbBody>" . self::$requestBody . "</esbBody>");
+            $data->appendChild($fragment);
+        }
+        $esbRequestRoot->appendChild($data);
+        $dataString = $data->ownerDocument->saveXML($data, LIBXML_NOEMPTYTAG);
+        $signature = self::signPayload($dataString);
+        $esbRequestRoot->appendChild($doc->createElement("signature", $signature));
+        $doc->appendChild($esbRequestRoot);
+        $doc->preserveWhiteSpace = false;
+        $doc->formatOutput = false;
+        return $doc->saveXML($doc->documentElement, LIBXML_NOEMPTYTAG);
+    }
+
+    /**
+     * @throws EsbHelperException
+     */
+    private static function createJsonRequest($isPushRequest, $userId)
+    {
+        $data = [];
+        if (self::$requestBody) {
+            if (is_string(self::$requestBody)) {
+                self::$requestBody = self::jsonDecode(self::$requestBody);
+            }
+
+            if (!is_array(self::$requestBody)) {
+                throw new EsbHelperException("Invalid esbBody");
+            }
+        }
+
+        if ($isPushRequest) {
+            $data["pushCode"] = self::$apiCode;
+        } else {
+            $data["apiCode"] = self::$apiCode;
+        }
+        if ($userId) {
             $data["userId"] = $userId;
             $data["esbBody"] = [
-                "Payload" => $payload
+                "Payload" => self::$requestBody
             ];
-        }
-        if ($format == DataFormat::json) {
-            $esbRequest = self::getJsonPayload($data, $privateKey);
-        } else if ($format == DataFormat::xml) {
-            $esbRequest = self::getXmlPayload($data, $privateKey, 'esbrequest');
-        }
-        return $esbRequest;
-    }
-
-    public static function esbResponse(bool $success, $data, $privateKey, $format)
-    {
-        $payload["success"] = $success;
-        if ($success) {
-            $payload["esbBody"] = $data;
         } else {
-            $payload["message"] = $data;
+            $data["esbBody"] = self::$requestBody;
         }
-        if ($format == DataFormat::json) {
-            $response = self::getJsonPayload($payload, $privateKey);
+
+        return self::signJsonData($data);
+    }
+
+    private static function createJsonResponse($isSuccess, $array, $isAsyncResponse)
+    {
+        $data["success"] = $isSuccess;
+        if (!$isSuccess) {
+            if (is_array($array)) {
+                $data["esbBody"] = $array;
+            }
+            if (is_string($array)) {
+                $data["message"] = $array;
+            }
         } else {
-            $response = self::getXmlPayload($payload, $privateKey, 'esbresponse');
+            $data["esbBody"] = $array;
         }
-
-        return $response;
-    }
-
-    public static function successResponse(array $data, $privateKey, $format)
-    {
-        return self::esbResponse(true, $data, $privateKey, $format);
-    }
-
-    public static function failureResponse($message, $privateKey, $format)
-    {
-        return self::esbResponse(false, $message, $privateKey, $format);
-    }
-
-    public static function esbAsyncResponse(bool $success, $requestId, $data, $privateKey, $format, $accessToken, $esbRequestUrl)
-    {
-        $payload["success"] = $success;
-        $payload["requestId"] = $requestId;
-        if ($success) {
-            $payload["esbBody"] = $data;
-        } else {
-            $payload["message"] = $data;
+        if ($isAsyncResponse) {
+            $data["requestId"] = self::$apiCode;
         }
-        if ($format == DataFormat::json) {
-            $response = self::getJsonPayload($payload, $privateKey);
-        } else {
-            $response = self::getXmlPayload($payload, $privateKey, 'esbresponse');
-        }
-
-        return self::esbCurlRequest($response, $accessToken, $format, $esbRequestUrl);
+        return self::signJsonData($data);
     }
 
-    public static function asyncSuccessResponse($requestId, $payload, $privateKey, $format, $accessToken, $esbRequestUrl)
+    private static function signJsonData($array)
     {
-        return self::esbAsyncResponse(true, $requestId, $payload, $privateKey, $format, $accessToken, $esbRequestUrl);
-    }
-
-    public static function asyncFailureResponse($requestId, $payload, $privateKey, $format, $accessToken, $esbRequestUrl)
-    {
-        return self::esbAsyncResponse(false, $requestId, $payload, $privateKey, $format, $accessToken, $esbRequestUrl);
-    }
-
-    public static function getXmlPayload(array $data, $privateKey, $payloadRootName)
-    {
-        $dataXml = self::convertToXml($data, 'data');
-        $signature = EsbHelper::signPayload($dataXml, $privateKey);
-        $payload = [
-            "data" => $data,
-            "signature" => $signature
-        ];
-        return self::convertToXml($payload, $payloadRootName);
-    }
-
-    public static function getJsonPayload(array $data, $privateKey)
-    {
-        $data = self::jsonEncode($data);
-        $signature = EsbHelper::signPayload($data, $privateKey);
+        $data = self::jsonEncode($array);
+        $signature = self::signPayload($data);
         $esbRequest = [
             "data" => json_decode($data),
             "signature" => $signature
         ];
-        $esbRequest = self::jsonEncode($esbRequest);
-        return $esbRequest;
+        return self::jsonEncode($esbRequest);
     }
 
-    public static function signPayload($payload, $key)
+    /**
+     * @throws EsbHelperException
+     * @throws DOMException
+     */
+    private static function createXmlResponse($isSuccess, $xmlString, $isAsyncResponse)
     {
+        if (!is_string($xmlString)) {
+            throw new EsbHelperException("Invalid response body, expected xml string or message");
+        }
+        if ($isSuccess && !$this->_isValidXML($xmlString)) {
+            throw new EsbHelperException("Invalid xml");
+        }
+        $doc = new DOMDocument();
+        $esbRequestRoot = $doc->createElement('esbresponse');
+
+        $data = $doc->createElement("data");
+        $data->appendChild($doc->createElement("success", $isSuccess ? "true" : "false"));
+        if ($isAsyncResponse) {
+            $data->appendChild($doc->createElement("requestId", self::$apiCode));
+        }
+        if (!$isSuccess && !$this->_isValidXML($xmlString)) {
+            $data->appendChild($doc->createElement("message", $xmlString));
+        } else {
+            $xml = self::$format_xml($xmlString);
+            $fragment = $doc->createDocumentFragment();
+            $fragment->appendXml("<esbBody>" . $xml . "</esbBody>");
+            $data->appendChild($fragment);
+        }
+        $dataString = $data->ownerDocument->saveXML($data, LIBXML_NOEMPTYTAG);
+        $signature = self::signPayload($dataString);
+        $esbRequestRoot->appendChild($data);
+        $esbRequestRoot->appendChild($doc->createElement("signature", $signature));
+        $doc->appendChild($esbRequestRoot);
+        $doc->preserveWhiteSpace = false;
+        $doc->formatOutput = false;
+        return $doc->saveXML($doc->documentElement, LIBXML_NOEMPTYTAG);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public static function verifyAndGetData($esbRequestBody)
+    {
+
+        Log::debug("1 ");
+        if (self::$format == DataFormat::json) {
+            Log::debug("2 ");
+            $jsonPayload = EsbHelper::jsonDecode($esbRequestBody);
+            // Log::debug($jsonPayload);
+            $signature = $jsonPayload["signature"];
+//            $signedData = EsbHelper::jsonEncode($data);
+            $signedData = self::getSignedPayload($esbRequestBody);
+            $data = EsbHelper::jsonDecode($signedData);
+        } else {
+            $doc = new SimpleXMLElement($esbRequestBody);
+            $signature = $doc->signature;
+            $signedData = self::format_xml($doc->data->saveXML());
+            $data = $signedData;
+        }
+        Log::debug("Inafika 3 ");
+        $valid = self::verifyPayload($signedData, $signature);
+        Log::debug("validation check : ".$valid);
+//        if ($valid != 1) {
+//            return null;
+//        }
+        Log::debug("after verification function: ".json_encode($data));
+        return $data;
+
+
+
+
+
+    }
+
+    /**
+     * @throws EsbHelperException|DOMException
+     */
+    private static function asyncResponse(bool $success, $data, $requestId = null, $format = null)
+    {
+        if (!self::$accessToken) {
+            $this->getEsbAccessToken();
+        }
+        $this->validateRequestParameters($requestId, $format, $data);
+
+        if (self::$format == DataFormat::json) {
+            $response = $this->createJsonResponse($success, $data, true);
+        } else {
+            $response = $this->createXmlResponse($success, $data, true);
+        }
+
+        return self::esbCurlRequest($response, self::$esbEngineUrl . "/async");
+    }
+
+    /**
+     * @throws DOMException
+     * @throws EsbHelperException
+     */
+    public static function asyncSuccessResponse($data, $requestId = null, $format = null)
+    {
+        return $this->asyncResponse(true, $data, $requestId, $format);
+    }
+
+    /**
+     * @throws DOMException
+     * @throws EsbHelperException
+     */
+    public static function asyncFailureResponse($data, $requestId = null, $format = null)
+    {
+        return $this->asyncResponse(false, $data, $requestId, $format);
+    }
+
+
+    // UTIL FUNCTIONS
+    public static function signPayload($payload, $privateKey = null)
+    {
+        if ($privateKey) {
+            self::$clientPrivateKey = $privateKey;
+        }
         $signature = "";
-        $privateKey = EsbHelper::getPrivateKey($key);
+        $privateKey = self::getPrivateKey(self::$clientPrivateKey);
+        Log::debug("private-key".self::$clientPrivateKey);
         openssl_sign($payload, $signature, $privateKey, OPENSSL_ALGO_SHA256);
         return base64_encode($signature);
     }
 
-    public static function verifyPayload($payload, $signature, $publicKey)
+    public static function verifyPayload($payload, $signature, $publicKey = null)
     {
-        $publicKey = EsbHelper::getPublicKey($publicKey);
+        if ($publicKey) {
+            self::$esbPublicKey = $publicKey;
+        }
+        $publicKey = self::getPublicKey(self::$esbPublicKey);
         $signature = base64_decode($signature);
+        Log::debug("signature");
         return openssl_verify($payload, $signature, $publicKey, OPENSSL_ALGO_SHA256);
     }
 
-    static function getPrivateKey($privKey)
+    private static function getPrivateKey($privKey)
     {
         $privKey = "-----BEGIN EC PRIVATE KEY-----\n" . $privKey . "\n-----END EC PRIVATE KEY-----\n";
         return openssl_get_privatekey($privKey);
     }
 
-    static function getPublicKey($pubKey)
+    private static function getPublicKey($pubKey)
     {
         $pubKey = "-----BEGIN PUBLIC KEY-----\n" . $pubKey . "\n-----END PUBLIC KEY-----\n";
         return openssl_get_publickey($pubKey);
     }
 
-    static function convertToXml($array, $rootElement, $xml = null)
-    {
-        $xml = new ArrayToXml($array, $rootElement);
-        return $xml->dropXmlDeclaration()->toXml();
-    }
-
-    public static function jsonEncode(array $data)
+    private static function jsonEncode(array $data)
     {
         return json_encode($data, JSON_UNESCAPED_LINE_TERMINATORS | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    public static function jsonDecode(string $data)
+    private static function jsonDecode(string $data)
     {
         return json_decode($data, true, 512, JSON_UNESCAPED_LINE_TERMINATORS | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * @throws EsbHelperException
+     */
+    private static function validateRequestParameters($apiCode, $format, $esbBody)
+    {
+        if ($apiCode) {
+            self::$apiCode = $apiCode;
+        }
+
+        if ($esbBody) {
+            self::$requestBody = $esbBody;
+        }
+
+        if ($format) {
+            self::$format = $format;
+        }
+
+        if (!self::$apiCode) {
+            throw new EsbHelperException("apiCode can not be null");
+        }
+
+        if (!self::$format) {
+            throw new EsbHelperException("format can not be null");
+        }
+    }
+
+    private static function _isValidXML($xml)
+    {
+        $doc = @simplexml_load_string($xml);
+        if ($doc) {
+            return true; //this is valid
+        } else {
+            return false; //this is not valid
+        }
+    }
+
+    function format_xml($xml)
+    {
+        $sxe = simplexml_load_string($xml);
+        $domElement = dom_import_simplexml($sxe);
+        $domDocument = $domElement->ownerDocument;
+        $domDocument->preserveWhiteSpace = false;
+        $domDocument->formatOutput = false;
+        $domDocument->loadXML($sxe->asXML(), LIBXML_NOBLANKS); // Fixes newlines omitted by DomNode::appendChild()
+        return $domDocument->saveXML($domDocument->documentElement, LIBXML_NOEMPTYTAG);
+    }
+
+    /**
+     * @param mixed $accessToken
+     */
+    public static function setAccessToken($accessToken): void
+    {
+        self::$accessToken = $accessToken;
+    }
+
+    /**
+     * @param mixed|null $format
+     */
+    public static function setFormat($format): void
+    {
+        self::$format = $format;
+    }
+
+    /**
+     * @param mixed|null $requestBody
+     */
+    public static function setRequestBody($requestBody): void
+    {
+        self::$requestBody = $requestBody;
+    }
+
+    private static function getSignedPayload($esbPayload)
+    {
+        $dataStartIndex = strpos($esbPayload, "{", strpos($esbPayload, "data"));
+        $dataEndIndex = strripos($esbPayload, ',"signature"');
+        return substr($esbPayload, $dataStartIndex, $dataEndIndex-8);
+    }
+}
+
+abstract class DataFormat
+{
+    const xml = "xml";
+    const json = "json";
+}
+
+class EsbHelperException extends Exception
+{
+    public function __construct($message = "", $code = 0, Throwable $previous = null)
+    {
+        parent::__construct($message, $code, $previous);
     }
 }

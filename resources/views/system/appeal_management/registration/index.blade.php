@@ -91,7 +91,8 @@
                     type: 'success',
                     title: 'Appeal registered successfully',
                     text: @json('Appeal number ' . session('registered_appeal_number')),
-                    confirmButtonText: 'Done'
+                    confirmButtonText: 'Done',
+                    confirmButtonColor: '#2e7d32'
                 });
             }
         </script>

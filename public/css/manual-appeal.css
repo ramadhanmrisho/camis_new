@@ -1,0 +1,75 @@
+.manual-appeal-body {
+    padding: clamp(1rem, 2.5vw, 2rem);
+    color: #263746;
+}
+
+.manual-appeal-section {
+    margin-bottom: 1.25rem;
+    padding: clamp(.8rem, 2vw, 1.25rem);
+    border: 1px solid #d9e7eb;
+    border-radius: .75rem;
+    background: #f8fcfd;
+}
+
+.manual-appeal-heading {
+    margin: 0 0 1rem;
+    padding-bottom: .65rem;
+    border-bottom: 1px solid #d9e7eb;
+    color: #155565;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.manual-appeal-field {
+    min-width: 0;
+    margin-bottom: .85rem;
+}
+
+.manual-appeal-field label,
+.manual-appeal-field legend,
+.manual-appeal-contact legend {
+    display: block;
+    margin-bottom: .35rem;
+    color: #263746;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.manual-appeal-control,
+.manual-appeal-control-file {
+    display: block;
+    width: 100%;
+    min-height: 2.65rem;
+    padding: .5rem .65rem;
+    border: 1px solid #a9c0c8;
+    border-radius: .4rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+.manual-appeal-control:focus,
+.manual-appeal-control-file:focus {
+    outline: 2px solid #007d91;
+    outline-offset: 1px;
+}
+
+textarea.manual-appeal-control {
+    resize: vertical;
+}
+
+.manual-appeal-contact,
+#manual-subjects {
+    padding: .65rem .8rem;
+    border: 1px solid #d9e7eb;
+    border-radius: .5rem;
+    background: #fff;
+}
+
+#manual-subjects label {
+    font-weight: 400;
+}
+
+.manual-appeal-body [hidden] {
+    display: none !important;
+}
