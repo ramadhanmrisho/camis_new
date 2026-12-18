@@ -11,7 +11,7 @@ body *:not(html):not(style):not(br):not(tr):not(code) {
 body {
     -webkit-text-size-adjust: none;
     background-color: #ffffff;
-    color: #718096;
+    color: #284157;
     height: 100%;
     line-height: 1.4;
     margin: 0;
@@ -28,7 +28,7 @@ blockquote {
 }
 
 a {
-    color: #3869d4;
+    color: #0564b5;
 }
 
 a img {
@@ -38,7 +38,7 @@ a img {
 /* Typography */
 
 h1 {
-    color: #3d4852;
+    color: #07346c;
     font-size: 18px;
     font-weight: bold;
     margin-top: 0;
@@ -80,7 +80,7 @@ img {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    background-color: #edf2f7;
+    background-color: #e6f5ff;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -98,24 +98,56 @@ img {
 /* Header */
 
 .header {
-    padding: 25px 0;
+    padding: 24px 0 0;
     text-align: center;
 }
 
-.header a {
-    color: #3d4852;
-    font-size: 19px;
-    font-weight: bold;
+.header-card {
+    background-color: #0564b5;
+    border-radius: 12px 12px 0 0;
+    width: 570px;
+}
+
+.header-brand {
+    padding: 22px 16px;
+    color: #ffffff;
+    text-align: center;
+}
+
+.header-brand a {
+    color: #ffffff;
+    display: inline-block;
     text-decoration: none;
 }
 
-/* Logo */
-
-.logo {
-    height: 75px;
-    max-height: 75px;
-    width: 75px;
+.header-name {
+    font-size: 24px;
+    font-weight: bold;
 }
+
+.header-system {
+    font-size: 15px;
+    font-weight: bold;
+    margin-top: 4px;
+}
+
+.header-ministry {
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+.flag-green,
+.flag-gold,
+.flag-black,
+.flag-blue {
+    font-size: 0;
+    line-height: 4px;
+}
+
+.flag-green { background-color: #1eb53a; }
+.flag-gold { background-color: #fcd116; }
+.flag-black { background-color: #101820; }
+.flag-blue { background-color: #00a3dd; }
 
 /* Body */
 
@@ -123,9 +155,8 @@ img {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    background-color: #edf2f7;
-    border-bottom: 1px solid #edf2f7;
-    border-top: 1px solid #edf2f7;
+    background-color: #e6f5ff;
+    border-bottom: 1px solid #e6f5ff;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -136,8 +167,8 @@ img {
     -premailer-cellspacing: 0;
     -premailer-width: 570px;
     background-color: #ffffff;
-    border-color: #e8e5ef;
-    border-radius: 2px;
+    border-color: #cfe2f3;
+    border-radius: 0 0 12px 12px;
     border-width: 1px;
     box-shadow: 0 2px 0 rgba(0, 0, 150, 0.025), 2px 4px 0 rgba(0, 0, 150, 0.015);
     margin: 0 auto;
@@ -148,7 +179,7 @@ img {
 /* Subcopy */
 
 .subcopy {
-    border-top: 1px solid #e8e5ef;
+    border-top: 1px solid #cfe2f3;
     margin-top: 25px;
     padding-top: 25px;
 }
@@ -163,20 +194,27 @@ img {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 570px;
-    margin: 0 auto;
+    background-color: #07346c;
+    border-top: 3px solid #69c21a;
+    margin: 16px auto 24px;
     padding: 0;
     text-align: center;
     width: 570px;
 }
 
+.footer .content-cell {
+    padding: 14px 16px;
+}
+
 .footer p {
-    color: #b0adc5;
+    color: #ffffff;
+    margin: 0;
     font-size: 12px;
     text-align: center;
 }
 
 .footer a {
-    color: #b0adc5;
+    color: #ffffff;
     text-decoration: underline;
 }
 
@@ -232,20 +270,20 @@ img {
 
 .button-blue,
 .button-primary {
-    background-color: #2d3748;
-    border-bottom: 8px solid #2d3748;
-    border-left: 18px solid #2d3748;
-    border-right: 18px solid #2d3748;
-    border-top: 8px solid #2d3748;
+    background-color: #07346c;
+    border-bottom: 8px solid #07346c;
+    border-left: 18px solid #07346c;
+    border-right: 18px solid #07346c;
+    border-top: 8px solid #07346c;
 }
 
 .button-green,
 .button-success {
-    background-color: #48bb78;
-    border-bottom: 8px solid #48bb78;
-    border-left: 18px solid #48bb78;
-    border-right: 18px solid #48bb78;
-    border-top: 8px solid #48bb78;
+    background-color: #207342;
+    border-bottom: 8px solid #207342;
+    border-left: 18px solid #207342;
+    border-right: 18px solid #207342;
+    border-top: 8px solid #207342;
 }
 
 .button-red,
@@ -260,18 +298,18 @@ img {
 /* Panels */
 
 .panel {
-    border-left: #2d3748 solid 4px;
+    border-left: #07346c solid 4px;
     margin: 21px 0;
 }
 
 .panel-content {
-    background-color: #edf2f7;
-    color: #718096;
+    background-color: #e6f5ff;
+    color: #284157;
     padding: 16px;
 }
 
 .panel-content p {
-    color: #718096;
+    color: #284157;
 }
 
 .panel-item {
