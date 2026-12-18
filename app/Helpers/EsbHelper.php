@@ -112,7 +112,7 @@ class EsbHelper
     /**
      * @throws EsbHelperException
      */
-    public static function requestData($apiCode = null, $esbBody = null, $§§§format = null)
+    public static function requestData($apiCode = null, $esbBody = null, $format = null)
     {
         return self::request(self::$esbEngineUrl . "/request", false, false, $apiCode, $esbBody, $format);
     }

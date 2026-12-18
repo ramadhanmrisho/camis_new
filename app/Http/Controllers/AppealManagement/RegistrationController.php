@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AppealManagement;
 
 use App\GovEsb\DataFormat;
 use App\GovEsb\EsbHelper;
+use App\Helpers\EsbHelper as ApplicantEsbHelper;
 use App\Http\Controllers\Controller;
 use App\Models\ApplicantRepresentative;
 use App\Models\AttachmentType;
@@ -291,7 +292,10 @@ class RegistrationController extends Controller
             }
 
             try {
-                Msdgapi::sendSMS($recipient->phone_number, 'Ndugu Mwajiliwa Ombi lako limepokelewa na linaendelea kushughulikiwa. Namba yako ya Rufaa Ni ' . $appeal->appeal_number);
+                $name = trim($recipient->first_name . ' ' . $recipient->last_name);
+                $message = "Ndugu {$name}, ombi lako limepokelewa na linaendelea kushughulikiwa. Namba yako ya rufaa ni "
+                    . $appeal->appeal_number;
+                Msdgapi::sendSMS($recipient->phone_number, $message);
             } catch (\Throwable $exception) {
                 report($exception);
             }
@@ -464,50 +468,39 @@ class RegistrationController extends Controller
 
 
 
-//validateApplicantESB
-    public function validateApplicant($reference_number,$letter_date)
+   // ============= ValidateApplicant via ESB =================
+    public function validateApplicant($reference_number, $letter_date)
     {
-        $privateKey = config("govesb.private-key");
-        $esbPublicKey = config("govesb.esb-public-key");
-        $clientId = config("govesb.client-id");
-        $clientSecret = config("govesb.client-secret");
-        $esbDomain = config("govesb.esb-domain");
+        $esbBody = [
+            'letter_reference' => $reference_number,
+            'letter_date' => $letter_date,
+        ];
+        $apiCode = env('APICODE');
 
-        $verificationConnectionCode =  config("govesb.verification_connection_code");
-
-        $appealPayload = array("letter_reference" => $reference_number,"letter_date" => $letter_date);
-
-        $esbTokenResponse = EsbHelper::getEsbAccessToken($clientId, $clientSecret, $esbDomain . "/gw/govesb-uaa/oauth/token");
-        Log::info("ESB token response");
-        Log::info($esbTokenResponse);
-
-        if (!isset($esbTokenResponse["access_token"])) {
-            //handle not getting token from GovESB
-            throw new  \Exception("Could not get access token from GovESB");
+        if (!$apiCode || !env('GOVESB_TOKEN_URL') || !env('GOVESB_ENGINE_URL')) {
+            Log::warning('GovESB applicant verification configuration is incomplete.');
+            return null;
         }
 
-        $esbAccessToken = $esbTokenResponse["access_token"];
-        $esbResponse = EsbHelper::esbRequest($verificationConnectionCode, $esbAccessToken,
-            $appealPayload, DataFormat::json, $privateKey, $esbDomain . "/engine/esb/request", $esbPublicKey);
-
-        if (!$esbResponse) {
-            //handle if esbResponse is null, most likely because you have failed to verify payload's signature, check inside implementation
-            throw new \Exception("Could not verify GovESB payload signature");
+        try {
+            ApplicantEsbHelper::init($apiCode, $esbBody, 'json');
+            $response = ApplicantEsbHelper::requestData($apiCode, $esbBody, 'json');
+        } catch (\Exception $exception) {
+            Log::warning('GovESB applicant verification request failed.', ['exception_type' => get_class($exception)]);
+            return null;
         }
 
-        if (!$esbResponse["success"]) {
-            //handle if request is unsuccessful
-            Log::info($esbResponse);
-            //dd($esbResponse);
-            return "Invalid";
-            //return redirect()->route('appeal')->withErrors(__('Failed to Load Review Compensation Summary! Please Contact System support'));
-
-        }else{
-           // dd($esbResponse);
-            Log::info($esbResponse);
-            return $esbResponse;
+        $body = $response['esbBody'] ?? [];
+        $status = is_array($body) ? (string) ($body['statusCode'] ?? '') : '';
+        if (in_array($status, ['400', '404', '422'], true)) {
+            return 'Invalid';
+        }
+        if (($response['success'] ?? null) === true && $status === '200' && is_array($body['message'] ?? null)) {
+            return $body['message'];
         }
 
+        Log::warning('GovESB applicant verification returned an unexpected result.');
+        return null;
     }
 
 
