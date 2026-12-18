@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\AppealManagement;
 
-use App\GovEsb\DataFormat;
-use App\GovEsb\EsbHelper;
 use App\District;
 use App\Http\Controllers\Controller;
 use App\Models\AppealApplication;
@@ -491,54 +489,15 @@ class AppealApplicationController extends Controller
         }
     }
 
-    public function reviewCompensationSummary(?string $review_number): ?array
+//    public function reviewCompensationSummary(?string $review_number): ?array
+//    {
+//        return app(MacReviewSummaries::class)->get($review_number);
+//    }
+
+ //==============  reviewCompensationSummary via GovESB ============\\
+    public function reviewCompensationSummary($review_number): ?array
     {
-        return app(MacReviewSummaries::class)->get($review_number);
-    }
-
-
-    public function reviewCompensationSummaryESB($review_number)
-    {
-        $privateKey = config("govesb.private-key");
-        $esbPublicKey = config("govesb.esb-public-key");
-        $clientId = config("govesb.client-id");
-        $clientSecret = config("govesb.client-secret");
-        $esbDomain = config("govesb.esb-domain");
-        $reviewConnectionCode =  config("govesb.review_connection_code");
-
-        $Payload = array("review_no" =>$review_number);
-
-        $esbTokenResponse = EsbHelper::getEsbAccessToken($clientId, $clientSecret, $esbDomain . "/gw/govesb-uaa/oauth/token");
-        if (!isset($esbTokenResponse["access_token"])) {
-            //handle not getting token from GovESB
-            throw new  \Exception("Could not get access token from GovESB");
-        }
-
-//         dump($esbDomain);
-//        dump($esbTokenResponse);
-        $esbAccessToken = $esbTokenResponse["access_token"];
-        $esbResponse = EsbHelper::esbRequest($reviewConnectionCode, $esbAccessToken,
-            $Payload, DataFormat::json, $privateKey, $esbDomain . "/engine/esb/request", $esbPublicKey);
-
-        if (!$esbResponse) {
-            //handle if esbResponse is null, most likely because you have failed to verify payload's signature, check inside implementation
-            throw new \Exception("Could not verify GovESB payload signature");
-        }
-
-        if (!$esbResponse["success"]) {
-            //handle if request is unsuccessful
-            Log::info($esbResponse);
-            return redirect()->route('appeal')->withErrors(__('Failed to Load Review Compensation Summary! Please Contact System support'));
-
-            }else{
-           // dump($esbResponse);
-            //dump(1111);
-            Log::info($esbResponse);
-            $returned_values = $esbResponse;
-            return $returned_values['esbBody']['message'];
-            //return 'Review Loaded';
-        }
-
+        return app(RegistrationController::class)->reviewCompensationSummaryESB($review_number);
     }
 
     /*  REVERSE FUNCTION*/

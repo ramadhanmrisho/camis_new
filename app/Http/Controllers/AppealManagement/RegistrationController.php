@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers\AppealManagement;
 
-use App\GovEsb\DataFormat;
-use App\GovEsb\EsbHelper;
-use App\Helpers\EsbHelper as ApplicantEsbHelper;
+use App\Helpers\EsbHelper;
 use App\Http\Controllers\Controller;
 use App\Models\ApplicantRepresentative;
 use App\Models\AttachmentType;
@@ -483,8 +481,8 @@ class RegistrationController extends Controller
         }
 
         try {
-            ApplicantEsbHelper::init($apiCode, $esbBody, 'json');
-            $response = ApplicantEsbHelper::requestData($apiCode, $esbBody, 'json');
+            EsbHelper::init($apiCode, $esbBody, 'json');
+            $response = EsbHelper::requestData($apiCode, $esbBody, 'json');
         } catch (\Exception $exception) {
             Log::warning('GovESB applicant verification request failed.', ['exception_type' => get_class($exception)]);
             return null;
@@ -528,50 +526,41 @@ class RegistrationController extends Controller
         return $returned_values['message'];
 }
 
-    public function reviewCompensationSummaryESB($review_number)
+    public function reviewCompensationSummaryESB($review_number): ?array
     {
-        $privateKey = config("govesb.private-key");
-        $esbPublicKey = config("govesb.esb-public-key");
-        $clientId = config("govesb.client-id");
-        $clientSecret = config("govesb.client-secret");
-        $esbDomain = config("govesb.esb-domain");
-        $reviewConnectionCode =  config("govesb.review_connection_code");
-
-        $Payload = array("review_no" =>$review_number);
-
-        $esbTokenResponse = EsbHelper::getEsbAccessToken($clientId, $clientSecret, $esbDomain . "/gw/govesb-uaa/oauth/token");
-        if (!isset($esbTokenResponse["access_token"])) {
-            //handle not getting token from GovESB
-            throw new  \Exception("Could not get access token from GovESB");
+        if (!$review_number) {
+            return [];
         }
 
-//         dump($esbDomain);
-//        dump($esbTokenResponse);
-        $esbAccessToken = $esbTokenResponse["access_token"];
-        $esbResponse = EsbHelper::esbRequest($reviewConnectionCode, $esbAccessToken,
-            $Payload, DataFormat::json, $privateKey, $esbDomain . "/engine/esb/request", $esbPublicKey);
-
-        if (!$esbResponse) {
-            //handle if esbResponse is null, most likely because you have failed to verify payload's signature, check inside implementation
-            throw new \Exception("Could not verify GovESB payload signature");
+        // GovESB routes this connection code to /api/claim_appeal/review_summaries.
+        $apiCode = config('govesb.review_connection_code');
+        if (!$apiCode || !config('govesb.esb-token-url') || !config('govesb.esb-engine-url')) {
+            Log::warning('GovESB review summary configuration is incomplete.');
+            return null;
         }
 
-        if (!$esbResponse["success"]) {
-            //handle if request is unsuccessful
-            Log::info($esbResponse);
-            return redirect()->route('appeal')->withErrors(__('Failed to Load Review Compensation Summary! Please Contact System support'));
-
-        }else{
-            Log::info($esbResponse);
-
-            return $esbResponse;
+        $esbBody = ['review_no' => $review_number];
+        try {
+            EsbHelper::init($apiCode, $esbBody, 'json');
+            $response = EsbHelper::requestData($apiCode, $esbBody, 'json');
+        } catch (\Exception $exception) {
+            Log::warning('GovESB review summary request failed.', ['exception_type' => get_class($exception)]);
+            return null;
         }
 
+        $body = $response['esbBody'] ?? [];
+        $status = is_array($body) ? (string) ($body['statusCode'] ?? '') : '';
+        if ($status === '404') {
+            return [];
+        }
+        if (($response['success'] ?? null) === true && $status === '200' && is_array($body['message'] ?? null)) {
+            return $body['message'];
+        }
+
+        Log::warning('GovESB review summary returned an unexpected result.');
+        return null;
     }
 
-
-
-//APPEAL NUMBER GENERATION
     protected function generateAppealNumber($review_number)
     {
 

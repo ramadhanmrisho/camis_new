@@ -224,7 +224,7 @@ $has_decision_letter_task=\App\Models\Workflow::where('status','active')->where(
                                                     <td><span class="badge badge-danger">{{!is_null(\App\Models\Workflow::where('appeal_application_id',$appeal->id)->where('reply','yes')->where('receiver_id',\Illuminate\Support\Facades\Auth::id())->first()) ?'Reversed':''}}</span></td>
 
                                                     <td class="td-actions text-right">
-                                                        <a href="{{route('viewAppeal',['id'=>$appeal->id])}}" rel="tooltip" class="badge badge-info">
+                                                        <a href="{{route('viewAppeal',['id'=>$appeal->id])}}" rel="tooltip" class="badge badge-info" data-appeal-preview>
                                                             <i class="fa fa-eye"></i> Preview
                                                         </a>
                                                     </td>
@@ -276,7 +276,7 @@ $has_decision_letter_task=\App\Models\Workflow::where('status','active')->where(
                                                     <td><span class="badge badge-danger">{{!is_null(\App\Models\Workflow::where('appeal_application_id',$appeal->id)->where('reply','yes')->where('receiver_id',\Illuminate\Support\Facades\Auth::id())->first()) ?'Reversed':''}}</span></td>
                                                     <td class="td-actions text-right">
 
-                                                        <a href="{{route('viewAppeal',['id'=>$appeal->id])}}" rel="tooltip" class="badge badge-info">
+                                                        <a href="{{route('viewAppeal',['id'=>$appeal->id])}}" rel="tooltip" class="badge badge-info" data-appeal-preview>
                                                             <i class="fa fa-eye"></i> Preview
                                                         </a>
 
@@ -604,6 +604,51 @@ $has_decision_letter_task=\App\Models\Workflow::where('status','active')->where(
 @endsection
 
 @push('js')
+
+    <script>
+        (function () {
+            let loadingLink;
+            let originalLabel;
+            let modalOpen = false;
+
+            document.addEventListener('click', function (event) {
+                const link = event.target.closest('a[data-appeal-preview]');
+                if (!link || event.defaultPrevented || event.button !== 0 ||
+                    event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+                if (loadingLink) {
+                    event.preventDefault();
+                    return;
+                }
+
+                loadingLink = link;
+                originalLabel = link.innerHTML;
+                link.textContent = @json(__('Please wait…'));
+                link.setAttribute('aria-busy', 'true');
+
+                if (typeof swal === 'function') {
+                    modalOpen = true;
+                    swal({
+                        title: @json(__('Please wait…')),
+                        text: @json(__('Loading appeal details.')),
+                        showConfirmButton: false,
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        onOpen: function () { swal.showLoading(); }
+                    });
+                }
+            });
+
+            window.addEventListener('pageshow', function () {
+                if (!loadingLink) return;
+                loadingLink.innerHTML = originalLabel;
+                loadingLink.removeAttribute('aria-busy');
+                loadingLink = null;
+                if (modalOpen) swal.close();
+                modalOpen = false;
+            });
+        })();
+    </script>
 
     <script>
         $(document).ready(function() {
