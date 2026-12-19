@@ -1,6 +1,6 @@
 <?php
 
-namespace App\GovEsb;
+namespace App\GovESB;
 
 abstract class DataFormat
 {

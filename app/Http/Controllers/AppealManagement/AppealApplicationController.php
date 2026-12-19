@@ -417,6 +417,8 @@ class AppealApplicationController extends Controller
         $selectedBenefitId = $selected_subject_matters->first()->benefit_type_id ?? null;
         $reviewDetails = $this->reviewCompensationSummary($appeal->review_number);
 
+
+
         return view('system.appeal_management.appeal_applications.showAppeal',[
             'staffs'=>$staffs,
             'application_id'=>$id,
