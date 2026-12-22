@@ -26,7 +26,7 @@
                     <span class="appeal-hero-icon" aria-hidden="true"><i class="fa fa-balance-scale"></i></span>
                     <div>
                         <h1 id="appeal-landing-title">{{ __('apply.service') }}</h1>
-                        <p>{{ $lang === 'en' ? 'Submit your appeal online quickly and securely.' : 'Wasilisha ombi la rufaa kwa urahisi, haraka na kwa usalama.' }}</p>
+                        <p>{{ $lang === 'en' ? 'Submit your WCF appeal online quickly and securely.':'Wasilisha ombi la rufaa za WCF kwa urahisi,haraka na kwa usalama.' }}</p>
                     </div>
                 </div>
                 <nav class="appeal-landing-language" aria-label="{{ $lang === 'en' ? 'Language' : 'Lugha' }}">

@@ -11,7 +11,7 @@ return
     'followup'=>'Track Your Appeal',
     'choose'=>'Choose Option by Clicking button below',
     'karibu'=>'Your most Welcome',
-    'service'=>'Appeal Application Services',
+    'service'=>'WCF Appeal Application Services',
     'contacts'=>'Contacts',
     'communication'=>'For any enquiry and clarification, Please contact us through'
 

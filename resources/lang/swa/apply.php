@@ -11,7 +11,7 @@ return
     'followup'=>'Fuatilia hali ya Ombi lako',
     'choose'=>'Bonyeza kitufe hapa chini kuchagua huduma',
     'karibu'=>'Karibu Sana',
-    'service'=>'Huduma ya Maombi ya Rufaa',
+    'service'=>'Huduma ya Maombi ya Rufaa za WCF',
     'contacts'=>'Mawasiliano',
     'communication'=>'Kwa Maelezo na Msaada wasiliana nasi kupitia:'
 ];
